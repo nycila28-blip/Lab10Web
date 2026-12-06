@@ -1,0 +1,153 @@
+* { box-sizing: border-box; }
+
+body {
+    font-family: "Segoe UI", Arial, Helvetica, sans-serif;
+    background-color: #f1f4f9;
+    color: #1f2937;
+    margin: 0;
+}
+
+/* ===== Header ===== */
+header {
+    background: linear-gradient(90deg, #1e3a8a, #2563eb);
+    color: #ffffff;
+    padding: 20px 0;
+    margin-bottom: 24px;
+}
+
+header h1 {
+    width: 960px;
+    margin: 0 auto;
+    padding: 0;
+    border: none;
+    font-size: 26px;
+}
+
+/* ===== Layout ===== */
+.layout {
+    width: 960px;
+    margin: 0 auto;
+    display: flex;
+    gap: 20px;
+    align-items: flex-start;
+}
+
+/* ===== Sidebar ===== */
+nav {
+    width: 200px;
+    flex-shrink: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    background: #ffffff;
+    padding: 12px;
+    border-radius: 8px;
+    box-shadow: 0 1px 4px rgba(0, 0, 0, 0.08);
+}
+
+nav a {
+    padding: 9px 12px;
+    border-radius: 5px;
+    color: #374151;
+    font-size: 14px;
+}
+
+nav a:hover {
+    background-color: #e0e7ff;
+    color: #1e3a8a;
+    text-decoration: none;
+}
+
+/* ===== Konten ===== */
+main {
+    flex: 1;
+    min-width: 0;
+    background: #ffffff;
+    padding: 20px 24px;
+    border-radius: 8px;
+    box-shadow: 0 1px 4px rgba(0, 0, 0, 0.08);
+}
+
+main h2 {
+    margin-top: 0;
+    padding-bottom: 10px;
+    border-bottom: 2px solid #e5e7eb;
+    font-size: 20px;
+}
+
+/* ===== Footer ===== */
+footer {
+    width: 960px;
+    margin: 24px auto;
+    text-align: center;
+    color: #6b7280;
+    font-size: 13px;
+}
+
+/* ===== Link dan tombol ===== */
+a {
+    color: #2563eb;
+    text-decoration: none;
+}
+
+a:hover {
+    text-decoration: underline;
+}
+
+main > a {
+    display: inline-block;
+    margin-bottom: 8px;
+    padding: 8px 14px;
+    background: #2563eb;
+    color: #ffffff;
+    border-radius: 5px;
+    font-size: 14px;
+}
+
+main > a:hover {
+    background: #1d4ed8;
+    text-decoration: none;
+}
+
+/* ===== Tabel ===== */
+table {
+    border-collapse: collapse;
+    margin-top: 12px;
+    width: 100%;
+}
+
+th, td {
+    border: 1px solid #e5e7eb;
+    padding: 8px 10px;
+    text-align: left;
+    font-size: 14px;
+}
+
+th {
+    background: #1e3a8a;
+    color: #ffffff;
+    text-align: center;
+    border-color: #1e3a8a;
+}
+
+tr:nth-child(even) td {
+    background: #f9fafb;
+}
+
+td a[href*="hapus"] {
+    color: #dc2626;
+}
+
+td a {
+    margin-right: 6px;
+}
+
+img {
+    max-width: 80px;
+    border-radius: 4px;
+}
+
+/* ===== Form buatan class Form (tabel) ===== */
+form table {
+    width: auto;
+}
