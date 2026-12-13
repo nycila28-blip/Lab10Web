@@ -151,3 +151,37 @@ img {
 form table {
     width: auto;
 }
+
+/* ===== Form login / registrasi ===== */
+.form-auth {
+    max-width: 360px;
+}
+
+.form-auth label {
+    display: block;
+    margin: 12px 0 4px;
+    font-size: 14px;
+}
+
+.form-auth input {
+    width: 100%;
+    padding: 8px 10px;
+    border: 1px solid #d1d5db;
+    border-radius: 5px;
+    font-size: 14px;
+}
+
+.form-auth button {
+    margin-top: 16px;
+    background-color: #2563eb;
+    color: #ffffff;
+    border: none;
+    padding: 9px 20px;
+    border-radius: 5px;
+    cursor: pointer;
+    font-size: 14px;
+}
+
+.form-auth button:hover {
+    background-color: #1d4ed8;
+}

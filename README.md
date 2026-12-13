@@ -257,3 +257,235 @@ CRUD Data Barang dari praktikum sebelumnya dipindahkan ke `module/barang/`. Peru
 - Folder `crud_lama/` hanya arsip CRUD praktikum sebelumnya dan tidak dipakai aplikasi.
 - Modul `artikel` adalah contoh kerangka routing dan template sesuai modul.
 - Semua query yang menerima input memakai prepared statement, dan semua teks yang dicetak di-escape dengan `htmlspecialchars`.
+
+
+
+---
+
+# Praktikum 11 - Autentikasi dan Manajemen Sesi PHP
+
+Melanjutkan project Lab10Web (Praktikum 10) pada branch `praktikum-11`. Fitur yang ditambahkan: registrasi dengan password hash, login, logout, session, pembatasan akses route berdasarkan status login, dan hak akses berdasarkan role.
+
+## 1. Fitur
+
+- Registrasi pengguna dengan validasi server (nama, email valid, password minimal 8 karakter, konfirmasi password, email unik) dan password disimpan dengan `password_hash()`.
+- Login memakai `password_verify()`, `session_regenerate_id(true)`, dan pesan gagal yang umum.
+- Dashboard dan halaman profil yang hanya bisa dibuka setelah login.
+- Logout yang menghapus data session dan cookie session.
+- Menu sidebar yang berubah sesuai status login dan role.
+- Pembatasan tambah, ubah, dan hapus barang hanya untuk pengguna yang sudah login.
+- Route admin (`/admin/users`) yang hanya bisa dibuka role `admin` (pengguna lain mendapat 403).
+- Role admin tidak bisa dipilih pada registrasi publik; role diberikan manual lewat phpMyAdmin.
+
+## 2. Perubahan Skema Database
+
+Tabel `users` pada database `latihan_oop` ditambah kolom `password_hash` dan `role`.
+
+Migrasi dari tabel Praktikum 10 (tabel yang sudah berisi data):
+
+```sql
+ALTER TABLE users
+    ADD COLUMN password_hash VARCHAR(255) NULL,
+    ADD COLUMN role VARCHAR(20) NOT NULL DEFAULT 'user';
+
+DELETE FROM users;   -- akun uji lama tidak punya password
+
+ALTER TABLE users MODIFY password_hash VARCHAR(255) NOT NULL;
+```
+
+Untuk instalasi baru (tabel dibuat dari awal):
+
+```sql
+CREATE TABLE users (
+    id INT AUTO_INCREMENT PRIMARY KEY,
+    nama VARCHAR(100) NOT NULL,
+    email VARCHAR(120) NOT NULL UNIQUE,
+    password_hash VARCHAR(255) NOT NULL,
+    role VARCHAR(20) NOT NULL DEFAULT 'user'
+);
+```
+
+| Kolom | Tipe | Keterangan |
+|---|---|---|
+| `id` | INT, auto increment | Primary key |
+| `nama` | VARCHAR(100) | Nama pengguna |
+| `email` | VARCHAR(120) | Unique |
+| `password_hash` | VARCHAR(255) | Hasil `password_hash()`, bukan password asli |
+| `role` | VARCHAR(20), default `user` | `user` atau `admin` |
+
+Menjadikan satu akun sebagai admin (lewat phpMyAdmin, tab SQL):
+
+```sql
+UPDATE users SET role = 'admin' WHERE email = 'email_akun@contoh.com';
+```
+
+Setelah role diubah, akun tersebut harus logout lalu login ulang karena role disimpan di session saat login.
+
+## 3. Struktur Direktori (Praktikum 11)
+
+```
+lab10_php_oop/
+├── .htaccess
+├── config.php
+├── index.php                  [DIUBAH] session_start, route auth, route terlindungi
+├── style.css                  [DIUBAH] gaya form login/registrasi
+├── class/
+│   ├── Database.php           [DIPERLUAS] findUserByEmail(), registerUser()
+│   ├── Form.php
+│   └── Auth.php               [BARU]
+├── module/
+│   ├── artikel/
+│   ├── barang/                (tambah, ubah, hapus kini terlindungi)
+│   ├── auth/                  [BARU]
+│   │   ├── register.php
+│   │   ├── login.php
+│   │   ├── logout.php
+│   │   └── profil.php
+│   ├── dashboard/             [BARU]
+│   │   └── index.php
+│   └── admin/                 [BARU]
+│       └── users.php
+├── template/
+│   ├── header.php
+│   ├── sidebar.php            [DIUBAH] menu sesuai status login dan role
+│   └── footer.php
+├── gambar/
+└── screenshots/
+```
+
+## 4. Class Auth
+
+| Method | Fungsi |
+|---|---|
+| `check()` | `true` jika sudah login |
+| `user()` | Mengambil data user dari session, atau `null` |
+| `requireLogin()` | Jika belum login, alihkan ke `/auth/login` |
+| `requireRole($role)` | Wajib login dan role cocok, jika tidak HTTP 403 |
+
+Class `Database` diperluas dengan dua method berprepared statement: `findUserByEmail($email)` dan `registerUser($nama, $email, $passwordHash)` (role selalu `user`).
+
+## 5. Daftar Route
+
+URL dasar: `http://localhost/lab10_php_oop/`
+
+| Route | Fungsi | Akses |
+|---|---|---|
+| `/auth/register` | Form registrasi | Publik |
+| `/auth/login` | Form login | Publik |
+| `/auth/logout` | Logout | Publik |
+| `/auth/profil` | Profil dari session | Login |
+| `/dashboard/index` | Dashboard | Login |
+| `/artikel/index` | Daftar artikel (kerangka) | Publik |
+| `/artikel/tambah`, `/artikel/ubah` | Kerangka artikel | Login |
+| `/barang/index` | Daftar barang (tombol aksi hanya saat login) | Publik |
+| `/barang/tambah`, `/barang/ubah`, `/barang/hapus` | CRUD barang | Login |
+| `/admin/users` | Kelola pengguna | Login dan role `admin` |
+| route lain | Halaman 404 | - |
+
+Router memakai whitelist `$routes`, daftar `$protectedRoutes` untuk route yang wajib login, dan `$adminRoutes` untuk route khusus admin. `session_start()` dipanggil di baris paling awal `index.php`.
+
+## 6. Akun Uji
+
+Password tidak dicantumkan di repository. Buat akun lewat halaman registrasi dengan password sendiri (minimal 8 karakter).
+
+| Akun | Cara membuat | Role |
+|---|---|---|
+| Pengguna biasa | Registrasi di `/auth/register` | `user` |
+| Admin | Registrasi, lalu ubah role lewat phpMyAdmin (SQL di bagian 2) | `admin` |
+
+## 7. Langkah Menjalankan
+
+1. Salin folder project ke `C:\xampp\htdocs\lab10_php_oop\`.
+2. Jalankan Apache dan MySQL di XAMPP.
+3. Siapkan database `latihan_oop` beserta tabel `users` dan `data_barang` (lihat bagian 2 dan bagian Konfigurasi Database Praktikum 10).
+4. Pastikan `mod_rewrite` aktif dan `AllowOverride All` pada folder `htdocs`.
+5. Buka `http://localhost/lab10_php_oop/auth/register`, buat akun, lalu login.
+
+## 8. Hasil dan Screenshot
+
+### 8.1 Registrasi
+
+Form memvalidasi nama, email, panjang password, dan konfirmasi password di sisi server, lalu menyimpan password dalam bentuk hash.
+
+![Registrasi berhasil](screenshots/p11-01-registrasi-berhasil-hasil.png)
+
+### 8.2 Login
+
+Login memakai `password_verify()`. Jika email atau password salah, ditampilkan pesan umum agar tidak membocorkan email yang terdaftar.
+
+![Login gagal](screenshots/p11-02-login-gagal-hasil.png)
+
+### 8.3 Dashboard
+
+Setelah login berhasil, session dibuat (dengan `session_regenerate_id(true)`) dan pengguna diarahkan ke dashboard yang menampilkan nama, email, dan role dari session.
+
+![Dashboard](screenshots/p11-03-dashboard-hasil.png)
+
+### 8.4 Akses Tanpa Login
+
+Setelah logout, membuka `dashboard/index` langsung dialihkan ke halaman login karena route dilindungi `Auth::requireLogin()` di router.
+
+![Akses tanpa login](screenshots/p11-04-akses-tanpa-login-hasil.png)
+
+### 8.5 Hash Password di Database
+
+Kolom `password_hash` berisi hash berawalan `$2y$`, bukan password asli. Kolom `role` berisi `user` untuk akun hasil registrasi.
+
+![Hash password](screenshots/p11-05-hash-password-hasil.png)
+
+### 8.6 Pengujian Role
+
+Pengguna dengan role `user` yang membuka `/admin/users` ditolak dengan HTTP 403.
+
+![Akses ditolak 403](screenshots/p11-06-role-ditolak-403-hasil.png)
+
+Pengguna dengan role `admin` dapat membuka halaman Kelola Pengguna.
+
+![Halaman admin](screenshots/p11-07-admin-users-hasil.png)
+
+### 8.7 Proteksi CRUD Barang
+
+Pengunjung yang belum login hanya dapat melihat daftar barang, tanpa tombol Tambah dan tanpa kolom Aksi. Route tambah, ubah, dan hapus dialihkan ke login.
+
+![Daftar barang untuk tamu](screenshots/p11-08-barang-tamu-hasil.png)
+
+### 8.8 Halaman Profil
+
+![Halaman profil](screenshots/p11-09-profil-hasil.png)
+
+## 9. Skenario Pengujian
+
+| No | Skenario | Hasil yang diharapkan |
+|---|---|---|
+| 1 | Akses `/auth/register` | Form registrasi tampil |
+| 2 | Registrasi data kosong atau email tidak valid | Validasi menolak data |
+| 3 | Password kurang dari 8 karakter | Registrasi ditolak |
+| 4 | Email sudah digunakan | Pesan email sudah terdaftar |
+| 5 | Registrasi valid | Data tersimpan, password berupa hash |
+| 6 | Login password salah | Ditolak dengan pesan umum |
+| 7 | Login benar | Session dibuat, dashboard terbuka |
+| 8 | Akses dashboard tanpa login | Dialihkan ke login |
+| 9 | Refresh dashboard | Status login tetap aktif |
+| 10 | Logout lalu akses dashboard | Session berakhir, akses ditolak |
+| 11 | Akses route tidak terdaftar | Router menampilkan 404 |
+| 12 | Role `user` membuka route admin | Server menolak dengan 403 |
+
+## 10. Kendala dan Solusi
+
+| Kendala | Solusi |
+|---|---|
+| Registrasi dengan konfirmasi password berbeda tetap berhasil | Penyebabnya autofill browser yang mengisi kedua kolom password dengan nilai sama. Pengujian diulang di jendela InPrivate dengan mengetik manual, dan pesan "Konfirmasi password tidak sama." muncul sesuai kode. |
+| Tabel `users` sudah berisi data sehingga kolom `NOT NULL` tidak bisa langsung ditambahkan | Migrasi bertahap: kolom `password_hash` ditambah sebagai `NULL`, akun uji lama (tanpa password) dihapus, lalu kolom diubah menjadi `NOT NULL`. |
+| Form registrasi tampil berjejer ke samping | CSS `.form-auth` belum terbaca karena file `style.css` yang diedit tertukar dan cache browser. Diperbaiki dengan mengedit `style.css` di folder utama dan refresh Ctrl + F5. |
+| Role admin tidak langsung berlaku setelah diubah di phpMyAdmin | Role disimpan di session saat login, sehingga akun harus logout lalu login ulang. |
+| Menu Profil dan tampilan tamu belum berubah | File `template/sidebar.php` dan `module/barang/index.php` belum diganti dengan versi terbaru. Setelah diganti dan disimpan, tampilan sesuai. |
+| Halaman `latihan3_database.php` dan `tambah_user.php` (Praktikum 10) tidak bisa menambah user lagi | Kolom `password_hash` kini wajib diisi (`NOT NULL`). Pembuatan user dilakukan lewat registrasi, sehingga halaman lama dibiarkan sebagai arsip latihan. |
+
+## 11. Catatan Keamanan
+
+- Password tidak disimpan sebagai teks biasa; hanya hasil `password_hash()`.
+- Semua query yang menerima input memakai prepared statement.
+- Data pengguna yang ditampilkan di-escape dengan `htmlspecialchars()`.
+- Session ID diperbarui setelah login dan session dihapus total saat logout.
+- Pemeriksaan login dan role dilakukan di sisi server (router), bukan hanya dengan menyembunyikan menu.
+- Logout lewat link (GET) cukup untuk latihan; pada aplikasi produksi sebaiknya memakai POST dan token CSRF.

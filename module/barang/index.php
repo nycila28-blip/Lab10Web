@@ -1,6 +1,7 @@
 <?php
 $db = new Database();
 $barang = $db->getAllBarang();
+$login = Auth::check();
 
 function e($value)
 {
@@ -8,7 +9,9 @@ function e($value)
 }
 ?>
 <h2>Data Barang</h2>
+<?php if ($login): ?>
 <a href="/lab10_php_oop/barang/tambah">Tambah Barang</a>
+<?php endif; ?>
 
 <table class="tabel-barang">
     <tr>
@@ -18,7 +21,7 @@ function e($value)
         <th>Harga Beli</th>
         <th>Harga Jual</th>
         <th>Stok</th>
-        <th>Aksi</th>
+        <?php if ($login): ?><th>Aksi</th><?php endif; ?>
     </tr>
     <?php if (count($barang) === 0): ?>
     <tr><td colspan="7">Belum ada data</td></tr>
@@ -35,10 +38,12 @@ function e($value)
         <td>Rp <?= number_format($b["harga_beli"], 0, ',', '.') ?></td>
         <td>Rp <?= number_format($b["harga_jual"], 0, ',', '.') ?></td>
         <td><?= e($b["stok"]) ?></td>
+        <?php if ($login): ?>
         <td>
             <a href="/lab10_php_oop/barang/ubah?id=<?= e($b["id_barang"]) ?>">Ubah</a>
             <a href="/lab10_php_oop/barang/hapus?id=<?= e($b["id_barang"]) ?>" onclick="return confirm('Yakin hapus data ini?')">Hapus</a>
         </td>
+        <?php endif; ?>
     </tr>
     <?php endforeach; ?>
 </table>
