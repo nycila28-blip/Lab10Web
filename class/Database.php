@@ -121,6 +121,47 @@ class Database
         return $stmt->execute();
     }
 
+        // ===== Artikel (Praktikum 12) =====
+
+    public function getAllArticles()
+    {
+        $result = $this->conn->query(
+            "SELECT id, judul, isi FROM artikel ORDER BY id DESC"
+        );
+        return $result->fetch_all(MYSQLI_ASSOC);
+    }
+
+    public function insertArticle($judul, $isi)
+    {
+        $stmt = $this->conn->prepare("INSERT INTO artikel (judul, isi) VALUES (?, ?)");
+        $stmt->bind_param("ss", $judul, $isi);
+        if ($stmt->execute()) { return $stmt->insert_id; }
+        return false;
+    }
+
+    public function getArticle($id)
+    {
+        $stmt = $this->conn->prepare("SELECT id, judul, isi FROM artikel WHERE id = ?");
+        $stmt->bind_param("i", $id);
+        $stmt->execute();
+        $result = $stmt->get_result();
+        return $result->fetch_assoc() ?: null;
+    }
+
+    public function updateArticle($id, $judul, $isi)
+    {
+        $stmt = $this->conn->prepare("UPDATE artikel SET judul = ?, isi = ? WHERE id = ?");
+        $stmt->bind_param("ssi", $judul, $isi, $id);
+        return $stmt->execute();
+    }
+
+    public function deleteArticle($id)
+    {
+        $stmt = $this->conn->prepare("DELETE FROM artikel WHERE id = ?");
+        $stmt->bind_param("i", $id);
+        return $stmt->execute();
+    }
+
     public function close()
     {
         $this->conn->close();

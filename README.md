@@ -489,3 +489,254 @@ Pengunjung yang belum login hanya dapat melihat daftar barang, tanpa tombol Tamb
 - Session ID diperbarui setelah login dan session dihapus total saat logout.
 - Pemeriksaan login dan role dilakukan di sisi server (router), bukan hanya dengan menyembunyikan menu.
 - Logout lewat link (GET) cukup untuk latihan; pada aplikasi produksi sebaiknya memakai POST dan token CSRF.
+
+---
+
+# Praktikum 12 - Integrasi API dan Web Dinamis
+
+Praktikum ini melanjutkan project Praktikum 10 dan 11 (folder `lab10_php_oop`, branch `praktikum-12`). Ditambahkan REST API sederhana untuk resource **artikel** yang mengirim dan menerima **JSON**, serta halaman yang memanggilnya dengan **Fetch API (AJAX)** tanpa reload halaman. Operasi yang mengubah data dilindungi autentikasi dari Praktikum 11.
+
+**Identitas**
+
+| | |
+|---|---|
+| Nama | Naysila Rahil Maulana |
+| NIM | 312510143 |
+| Kelas | I253C |
+
+## Fitur
+
+- Endpoint JSON `api/artikel.php` dengan method GET, POST, PUT, PATCH, dan DELETE.
+- Halaman `artikel/api-demo` yang menampilkan daftar artikel dari API dengan status loading, data kosong, dan error.
+- Form tambah artikel yang dikirim dengan Fetch (POST, body JSON) dan langsung memperbarui daftar tanpa reload.
+- Validasi di server, prepared statement, status HTTP yang tepat, dan pesan error umum.
+- Operasi tulis (POST, PUT, PATCH, DELETE) hanya untuk pengguna yang sudah login.
+
+## Struktur Tambahan
+
+```text
+lab10_php_oop/
+├── api/
+│   └── artikel.php            [BARU] endpoint REST
+├── assets/
+│   └── js/
+│       └── artikel-api.js     [BARU] Fetch: tampil dan tambah artikel
+├── class/
+│   └── Database.php           [DIPERLUAS] method artikel
+├── module/
+│   └── artikel/
+│       └── api-demo.php       [BARU] halaman pemanggil API
+├── index.php                  [DIUBAH] route artikel/api-demo
+└── style.css                  [DIUBAH] gaya halaman API
+```
+
+## Database
+
+Tabel baru `artikel` pada database `latihan_oop`:
+
+```sql
+CREATE TABLE artikel (
+    id INT AUTO_INCREMENT PRIMARY KEY,
+    judul VARCHAR(150) NOT NULL,
+    isi TEXT NOT NULL
+);
+
+INSERT INTO artikel (judul, isi) VALUES
+('Belajar API', 'API adalah antarmuka komunikasi antarperangkat lunak.'),
+('Pengenalan JSON', 'JSON adalah format pertukaran data berbentuk teks.'),
+('Uji Karakter HTML', '<b>Tebal</b> dan <script>alert("x")</script> harus tampil sebagai teks biasa.');
+```
+
+Data ketiga sengaja berisi tag HTML untuk menguji bahwa konten ditampilkan sebagai teks, bukan dieksekusi.
+
+## Dokumentasi API
+
+Base URL: `http://localhost/lab10_php_oop/api/artikel.php`
+
+| Method | URL | Login | Body JSON | Respons sukses | Respons gagal |
+|---|---|---|---|---|---|
+| GET | `api/artikel.php` | Tidak | - | 200 dan daftar artikel | 500 |
+| POST | `api/artikel.php` | Ya | `judul`, `isi` | 201 dan `id` | 400, 401, 500 |
+| PUT | `api/artikel.php?id=N` | Ya | `judul`, `isi` | 200 | 400, 401, 404, 500 |
+| PATCH | `api/artikel.php?id=N` | Ya | `judul` dan/atau `isi` | 200 | 400, 401, 404, 500 |
+| DELETE | `api/artikel.php?id=N` | Ya | - | 200 | 400, 401, 404, 500 |
+| Method lain | - | - | - | - | 405 (header `Allow`) |
+
+### Format request dan response
+
+GET:
+
+```http
+GET /lab10_php_oop/api/artikel.php
+```
+
+```json
+{
+  "success": true,
+  "data": [
+    { "id": "6", "judul": "Harga MCD Murah", "isi": "..." }
+  ]
+}
+```
+
+POST:
+
+```http
+POST /lab10_php_oop/api/artikel.php
+Content-Type: application/json
+
+{"judul": "Fetch API Praktikum 12", "isi": "Artikel ini dikirim lewat form."}
+```
+
+```json
+{ "success": true, "message": "Artikel berhasil ditambahkan", "id": 7 }
+```
+
+Contoh respons error:
+
+```json
+{ "success": false, "message": "Silakan login terlebih dahulu" }
+```
+
+### Kode status yang dipakai
+
+| Status | Arti | Contoh pada project |
+|---|---|---|
+| 200 | OK | GET, PUT, PATCH, DELETE berhasil |
+| 201 | Created | POST berhasil dan data tersimpan |
+| 400 | Bad Request | Judul atau isi kosong, `id` bukan angka |
+| 401 | Unauthorized | POST, PUT, PATCH, DELETE tanpa login |
+| 404 | Not Found | `id` artikel tidak ada |
+| 405 | Method Not Allowed | Method di luar daftar yang didukung |
+| 500 | Internal Server Error | Database tidak tersedia (pesan dibuat umum) |
+
+## Autentikasi
+
+- GET bersifat publik.
+- POST, PUT, PATCH, dan DELETE memakai **session login** dari Praktikum 11. `api/artikel.php` memanggil `session_start()` sendiri karena dibuka langsung oleh Apache (tidak lewat `index.php`), lalu memeriksa `Auth::check()`.
+- Jika belum login, server membalas **401 dalam bentuk JSON** (bukan redirect ke halaman login HTML), sehingga mudah ditangani oleh JavaScript.
+
+## Cara Menjalankan
+
+1. Jalankan **Apache** dan **MySQL** di XAMPP.
+2. Pastikan project berada di `C:\xampp\htdocs\lab10_php_oop`.
+3. Buat tabel `artikel` dengan SQL di atas (phpMyAdmin, database `latihan_oop`, tab SQL).
+4. Buka `http://localhost/lab10_php_oop/api/artikel.php` untuk melihat JSON.
+5. Login di `http://localhost/lab10_php_oop/auth/login` (daftar dulu di `/auth/register` jika belum punya akun).
+6. Buka halaman demo: `http://localhost/lab10_php_oop/artikel/api-demo`.
+
+## Penjelasan Kode
+
+### `api/artikel.php`
+
+- `header('Content-Type: application/json; charset=utf-8')` menandai bahwa respons berupa JSON.
+- Method di luar GET, POST, PUT, PATCH, dan DELETE dibalas **405**.
+- Body JSON dibaca dengan `file_get_contents('php://input')` lalu `json_decode()`, karena data JSON tidak masuk ke `$_POST`.
+- `judul` dan `isi` dipangkas dengan `trim()` dan dibalas **400** jika kosong.
+- `id` pada PUT, PATCH, DELETE divalidasi dengan `filter_input(INPUT_GET, 'id', FILTER_VALIDATE_INT)`, lalu keberadaan data dicek dengan `getArticle()` (dibalas **404** jika tidak ada).
+- Semua query memakai **prepared statement** melalui class `Database`.
+- `try ... catch` menangkap error tak terduga: detail dicatat dengan `error_log()`, sedangkan client hanya menerima pesan umum dengan status **500**.
+
+### `assets/js/artikel-api.js`
+
+- `loadArtikel()` memanggil API dengan `fetch()`, menampilkan "Memuat data...", memeriksa `response.ok` dan `result.success`, menampilkan "Belum ada artikel." jika data kosong, dan menampilkan pesan error jika gagal.
+- Data dirender dengan `textContent` (bukan `innerHTML`) sehingga karakter HTML tampil sebagai teks dan aman dari XSS.
+- `kirimArtikel()` menangani submit form: `event.preventDefault()`, kirim dengan `method: 'POST'`, header `Content-Type: application/json`, dan body `JSON.stringify(...)`. Setelah berhasil, form dikosongkan dan daftar dimuat ulang. Tombol dinonaktifkan selama request berjalan.
+
+### Method baru pada `class/Database.php`
+
+`getAllArticles()`, `getArticle($id)`, `insertArticle($judul, $isi)`, `updateArticle($id, $judul, $isi)`, dan `deleteArticle($id)`. Method publik ini dibuat karena properti `$conn` bersifat `protected`.
+
+## Hasil dan Screenshot
+
+### Respons JSON endpoint GET
+
+![JSON GET](screenshots/p12-01-json-get-hasil.png)
+
+### Halaman demo menampilkan daftar artikel dari API
+
+Artikel "Uji Karakter HTML" tampil sebagai teks biasa dan script tidak dijalankan.
+
+![Halaman demo](screenshots/p12-02-api-demo-daftar.png)
+
+### Form Fetch berhasil menambah artikel tanpa reload
+
+![Form Fetch berhasil](screenshots/p12-03-form-fetch-berhasil.png)
+
+### DevTools Network: GET berstatus 200
+
+![Network GET 200](screenshots/p12-04-network-get-200.png)
+
+### POST tanpa login ditolak (401)
+
+![POST tanpa login](screenshots/p12-05-post-tanpa-login-401.png)
+
+### Input kosong ditolak server (400)
+
+Kolom berisi spasi lolos atribut `required` di browser, tetapi ditolak oleh server.
+
+![Validasi input kosong](screenshots/p12-06-validasi-input-kosong-400.png)
+
+### Bukti data tersimpan di database
+
+![Bukti database](screenshots/p12-07-bukti-database-artikel.png)
+
+### Kegagalan jaringan menampilkan pesan error
+
+![Gagal jaringan](screenshots/p12-08-gagal-jaringan.png)
+
+### Tabel kosong menampilkan empty state
+
+![Tabel kosong](screenshots/p12-09-tabel-kosong.png)
+
+### Database tidak tersedia (500 dengan pesan umum)
+
+![Error 500](screenshots/p12-10-error-500-db-mati.png)
+
+### Pengayaan PUT, PATCH, DELETE
+
+![PUT PATCH DELETE](screenshots/p12-11-api-put-patch-delete.png)
+
+## Skenario Pengujian
+
+| No | Skenario | Hasil |
+|---|---|---|
+| 1 | GET endpoint artikel | 200 dan JSON daftar artikel |
+| 2 | GET saat tabel kosong | `data` berupa array kosong, halaman menampilkan "Belum ada artikel." |
+| 3 | POST tanpa judul/isi | 400 dan pesan validasi |
+| 4 | POST tanpa login | 401 dan JSON, bukan redirect HTML |
+| 5 | POST valid setelah login | 201 dan data tersimpan di database |
+| 6 | Method tidak didukung | 405 |
+| 7 | Database tidak tersedia | 500 dengan pesan umum |
+| 8 | Fetch gagal jaringan | Pesan error tampil di halaman |
+| 9 | Data berisi karakter HTML | Tampil sebagai teks, script tidak dijalankan |
+| 10 | PUT dan PATCH id valid | 200, data berubah |
+| 11 | DELETE id valid | 200, data terhapus |
+| 12 | DELETE id tidak ada | 404 |
+| 13 | id tidak valid (`abc`) | 400 |
+| 14 | Login dan CRUD barang Praktikum 10-11 | Tetap berfungsi |
+
+## Keamanan API
+
+| Praktik | Penerapan |
+|---|---|
+| Validasi di server | `judul`, `isi`, dan `id` diperiksa ulang di PHP |
+| Prepared statement | Semua query artikel memakai `bind_param` |
+| Status HTTP tepat | 200, 201, 400, 401, 404, 405, 500 |
+| Pesan error umum | Detail exception hanya masuk `error_log` |
+| Autentikasi | Operasi tulis wajib login, 401 berupa JSON |
+| Anti-XSS | Data ditampilkan dengan `textContent` |
+| Data sensitif | API hanya mengirim `id`, `judul`, `isi`; tidak ada password atau hash |
+| CSRF | **Belum diimplementasikan.** Karena API memakai session cookie, perlindungan yang direncanakan adalah token CSRF, cookie `SameSite`, dan pemeriksaan header `Origin` |
+
+## Kendala dan Solusi
+
+| Kendala | Solusi |
+|---|---|
+| Endpoint menghasilkan 403 Forbidden | URL di address bar tertempel ganda (`artikel.phphttp://localhost/...`). Alamat diketik ulang dengan benar |
+| `$conn` pada `Database` bersifat `protected` | Ditambah method publik pada class `Database` |
+| CSS halaman API belum terbaca | Memastikan blok CSS ada di `style.css` folder utama, memeriksa lewat URL langsung, lalu refresh keras (Ctrl + F5) |
+| Ada dua deklarasi `public function close()` di `Database.php` | Baris sisa salinan dihapus sehingga hanya satu `close()` |
+| Console menampilkan `net::ERR_INTERNET_DISCONNECTED` | Mode Offline DevTools masih aktif dari tes jaringan; dikembalikan ke No throttling |
+| Tulisan merah 404/400 di Console | Itu pencatatan otomatis browser untuk status 4xx, respons JSON dari server tetap benar |
+| Menguji tabel kosong dan database mati | Tabel diganti nama jadi cadangan lalu dipulihkan; MySQL dimatikan sementara lalu dinyalakan lagi |
