@@ -162,6 +162,37 @@ class Database
         return $stmt->execute();
     }
 
+        // ===== Pagination dan pencarian artikel (Praktikum 13) =====
+        private function likePattern($keyword)
+    {
+        // Netralkan karakter khusus LIKE (\, %, _) agar dicari sebagai teks biasa.
+        return '%' . addcslashes($keyword, '\\%_') . '%';
+    }
+
+    public function countArticles($keyword)
+    {
+        $like = $this->likePattern($keyword);
+        $stmt = $this->conn->prepare("SELECT COUNT(*) AS total FROM artikel WHERE judul LIKE ?");
+        $stmt->bind_param("s", $like);
+        $stmt->execute();
+        $row = $stmt->get_result()->fetch_assoc();
+        $stmt->close();
+        return (int) $row['total'];
+    }
+
+    public function searchArticles($keyword, $limit, $offset)
+    {
+        $like = $this->likePattern($keyword);
+        $stmt = $this->conn->prepare(
+            "SELECT id, judul, isi FROM artikel WHERE judul LIKE ? ORDER BY id DESC LIMIT ? OFFSET ?"
+        );
+        $stmt->bind_param("sii", $like, $limit, $offset);
+        $stmt->execute();
+        $items = $stmt->get_result()->fetch_all(MYSQLI_ASSOC);
+        $stmt->close();
+        return $items;
+    }
+
     public function close()
     {
         $this->conn->close();
