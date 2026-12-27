@@ -740,3 +740,149 @@ Kolom berisi spasi lolos atribut `required` di browser, tetapi ditolak oleh serv
 | Console menampilkan `net::ERR_INTERNET_DISCONNECTED` | Mode Offline DevTools masih aktif dari tes jaringan; dikembalikan ke No throttling |
 | Tulisan merah 404/400 di Console | Itu pencatatan otomatis browser untuk status 4xx, respons JSON dari server tetap benar |
 | Menguji tabel kosong dan database mati | Tabel diganti nama jadi cadangan lalu dipulihkan; MySQL dimatikan sementara lalu dinyalakan lagi |
+
+## Praktikum 13: Pengujian, Debugging, Audit Performa, dan Evaluasi Usability
+
+Praktikum ini melanjutkan project Lab10Web (folder `lab10_php_oop`) pada branch `praktikum-13`. Aplikasi diuji secara fungsional, keamanan, performa, dan usability. Sebagai bahan uji ditambahkan fitur daftar artikel dengan pagination dan pencarian AJAX.
+
+### Identitas
+
+| Keterangan | Isi |
+|---|---|
+| Nama | Naysila Rahil Maulana |
+| NIM | 312510143 |
+| Kelas | I253C |
+| Mata kuliah | Pemrograman Web, S1 Teknik Informatika, Universitas Pelita Bangsa |
+
+### Lingkungan Pengujian
+
+| Komponen | Versi |
+|---|---|
+| Sistem operasi | Windows 11 Home Single Language 26H2 (OS Build 26300.10251) |
+| Browser | Microsoft Edge 159.0.4402.78 (Chromium 159.0.8154.113) |
+| Web server | Apache 2.4.65 (XAMPP) |
+| PHP | 8.5.12 (mysqli, mbstring) |
+| Database | MariaDB 10.11.16, phpMyAdmin 5.2.3 |
+| Alamat | `http://localhost/lab10_php_oop/` |
+
+### Fitur dan File yang Ditambahkan atau Diubah
+
+| File | Perubahan |
+|---|---|
+| `api/artikel-list.php` | Baru. Endpoint GET dengan parameter `q` dan `page`; mengembalikan `data` dan `pagination` (10 data per halaman) |
+| `class/Database.php` | Ditambah `countArticles()`, `searchArticles()`, dan `likePattern()` (prepared statement) |
+| `module/artikel/index.php` | Diganti menjadi halaman daftar artikel dengan kotak cari dan pagination |
+| `assets/js/artikel-list.js` | Baru. Fetch, debounce 350 ms, render dengan `textContent` |
+| `style.css` | Ditambah gaya daftar artikel |
+| `template/header.php` | CSS dipanggil dengan versi otomatis: `style.css?v=<filemtime>` |
+
+Contoh respons `GET /lab10_php_oop/api/artikel-list.php?q=PHP&page=1`:
+
+```json
+{
+  "success": true,
+  "data": [{ "id": 15, "judul": "Belajar PHP bagian 9", "isi": "..." }],
+  "pagination": { "current_page": 1, "per_page": 10, "total": 9, "total_pages": 1 }
+}
+```
+
+### Hasil Pengujian (15 Test Case)
+
+| ID | Skenario | Status |
+|---|---|---|
+| TC-01 | Login valid | PASS |
+| TC-02 | Login dengan password salah | PASS |
+| TC-03 | Akses halaman terlindungi tanpa sesi | PASS |
+| TC-04 | Logout lalu tombol Back | PASS |
+| TC-05 | Validasi registrasi (password 7 karakter) | PASS |
+| TC-06 | Tambah barang | PASS |
+| TC-07 | Ubah barang (stok 3 menjadi 77) | PASS |
+| TC-08 | Hapus barang | PASS |
+| TC-09 | API berhasil (`q=PHP`) | PASS |
+| TC-10 | API gagal (DELETE id tidak ada, 404) | PASS |
+| TC-11 | Pembatasan role (403 pada `admin/users`) | PASS |
+| TC-12 | Route tidak terdaftar (404) | PASS |
+| TC-13 | Karakter khusus pencarian `%` dan `_` | FAIL, lalu PASS setelah perbaikan |
+| TC-14 | Keamanan tampilan (tag HTML tampil sebagai teks) | PASS |
+| TC-15 | Pagination dan pencarian AJAX (AJ-01 sampai AJ-08) | PASS |
+
+Skenario tambahan yang diuji: data kosong, kata kunci `<b>`, `<script>alert(1)</script>`, dan `' OR '1'='1`, `page=99`, `page=0`, `page=-5`, serta server gagal (MySQL dimatikan).
+
+### Temuan Debugging
+
+1. **Wildcard LIKE pada pencarian (diperbaiki).** Mencari `%` menampilkan 30 data (semua), seharusnya 1 data. Penyebabnya kata kunci langsung disambung ke pola `LIKE`, sehingga `%` dan `_` bekerja sebagai wildcard. Perbaikan: method `likePattern()` yang menetralkan karakter tersebut dengan `addcslashes()`. Setelah perbaikan, pencarian `%` menghasilkan 1 data dan uji regresi pencarian lain tetap benar.
+2. **CSS baru tidak terbaca karena cache (diperbaiki).** Alamat CSS diberi versi otomatis dengan `filemtime()` pada `template/header.php`.
+3. Rekomendasi tanpa perubahan kode: `page` di luar rentang membalas `success: true` dengan data kosong; tipe `id` berbeda antara `api/artikel.php` (string) dan `api/artikel-list.php` (integer).
+
+Kode perbaikan pada `class/Database.php`:
+
+```php
+private function likePattern($keyword)
+{
+    // Netralkan karakter khusus LIKE (\, %, _) agar dicari sebagai teks biasa.
+    return '%' . addcslashes($keyword, '\\%_') . '%';
+}
+```
+
+### Audit Performa
+
+Kondisi pengukuran: jendela InPrivate, Network dengan Disable cache, tanpa throttling, Lighthouse mode Navigation, Desktop, kategori Performance.
+
+| Indikator | Login | Barang (sebelum) | Barang (sesudah) |
+|---|---|---|---|
+| Request | 3 | 9 | 9 |
+| Transferred | 37,0 kB | 307 kB | 166 kB |
+| Finish | 84 ms | 96 ms | 91 ms |
+| Load | - | 75 ms | 75 ms |
+| Skor Lighthouse | 100 | 100 | 100 |
+
+Optimasi yang diterapkan: gambar barang terbesar (`brg_6b1d7f13e233a0.06343512.jpg`) diperkecil dari 1600x1600 (179 kB) menjadi 600x600 (37,2 kB). Transfer halaman barang turun sekitar 46%. Karena diuji di localhost, waktu muat tidak berubah berarti. Rekomendasi lanjutan: Cache-Control untuk file statis dan memperkecil `favicon.ico` (31,2 kB).
+
+### Evaluasi Usability
+
+Dilakukan pada 3 responden (R1, R2, R3) dengan 5 tugas (login, mencari menu, tambah data, ubah data, logout). Seluruh 15 pengerjaan berhasil tanpa bantuan.
+
+| Tugas | Berhasil | Rata-rata waktu |
+|---|---|---|
+| U-01 Login | 3 dari 3 | 10,0 detik |
+| U-02 Cari menu daftar barang | 3 dari 3 | 3,0 detik |
+| U-03 Tambah barang | 3 dari 3 | 21,0 detik |
+| U-04 Ubah stok | 3 dari 3 | 12,0 detik |
+| U-05 Logout | 3 dari 3 | 3,0 detik |
+
+Rata-rata kuesioner (skala 1 sampai 5): 3,67. Nilai tertinggi: form mudah diisi dan kemudahan secara keseluruhan (4,33). Nilai terendah: halaman login mudah dipahami dan kejelasan pesan berhasil atau gagal (3,00). Karena n = 3, hasil bersifat indikatif dan tidak digeneralisasi. Identitas responden tidak dicantumkan.
+
+### Screenshot
+
+| No | Keterangan | File |
+|---|---|---|
+| 1 | Respons JSON endpoint pagination | `screenshots/p13-01-json-endpoint-pagination.png` |
+| 2 | Daftar artikel halaman 1 | `screenshots/p13-02-daftar-halaman-1.png` |
+| 3 | Daftar artikel halaman 2 | `screenshots/p13-03-daftar-halaman-2.png` |
+| 4 | Pencarian yang cocok | `screenshots/p13-04-cari-php-cocok.png` |
+| 5 | Pencarian tanpa hasil | `screenshots/p13-05-cari-tidak-ditemukan.png` |
+| 6 | Network: Fetch dan JSON | `screenshots/p13-06-network-fetch-json.png` |
+| 7 | Bug `%` sebelum perbaikan | `screenshots/p13-07-kata-kunci-persen.png` |
+| 8 | Server gagal | `screenshots/p13-08-server-gagal.png` |
+| 9 | TC-03 akses tanpa sesi | `screenshots/p13-09-tc03-akses-tanpa-sesi.png` |
+| 10 | TC-02 login gagal | `screenshots/p13-10-tc02-login-gagal.png` |
+| 11 | TC-12 route 404 | `screenshots/p13-11-tc12-route-404.png` |
+| 12 | TC-05 validasi registrasi | `screenshots/p13-12-tc05-validasi-registrasi.png` |
+| 13 | TC-11 role 403 | `screenshots/p13-13-tc11-role-403.png` |
+| 14 | TC-06 barang tersimpan | `screenshots/p13-14-tc06-barang-tersimpan.png` |
+| 15 | TC-10 API 404 di Console | `screenshots/p13-15-tc10-api-404-console.png` |
+| 16 | TC-04 Back setelah logout | `screenshots/p13-16-tc04-back-setelah-logout.png` |
+| 17 | Perbaikan `%` sesudah | `screenshots/p13-17-perbaikan-persen-sesudah.png` |
+| 18 | Error log koneksi | `screenshots/p13-18-error-log-koneksi.png` |
+| 19 | `page` di luar rentang | `screenshots/p13-19-page-di-luar-rentang.png` |
+| 20 | Network barang sebelum | `screenshots/p13-20-network-barang-sebelum.png` |
+| 21 | Lighthouse login | `screenshots/p13-21-lighthouse-login.png` |
+| 22 | Lighthouse barang sebelum | `screenshots/p13-22-lighthouse-barang-sebelum.png` |
+| 23 | Network barang sesudah | `screenshots/p13-23-network-barang-sesudah.png` |
+| 24 | Lighthouse barang sesudah | `screenshots/p13-24-lighthouse-barang-sesudah.png` |
+
+### Cara Menjalankan
+
+1. Jalankan Apache dan MySQL pada XAMPP.
+2. Buka `http://localhost/lab10_php_oop/artikel/index` untuk halaman daftar artikel.
+3. Endpoint: `http://localhost/lab10_php_oop/api/artikel-list.php?q=PHP&page=1`
